@@ -1,0 +1,21 @@
+<!doctype html><html lang="fr"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Planning – CallPlanner PRO</title><link rel="stylesheet" href="/style.css"/></head>
+<body><header><div class="brand">CallPlanner PRO</div><nav>
+<button onclick="location.href='/'">Accueil</button>
+<button onclick="location.href='/agent.html'">Espace collaborateur</button>
+<button onclick="location.href='/manager.html'">Espace manager</button>
+</nav></header><div class="container"><div class="card"><h1>Planning auto-généré</h1><div id="units"></div></div></div>
+<script>
+async function load(){
+  const r = await fetch('/api/planning'); const data = await r.json();
+  const root = document.getElementById('units'); root.innerHTML='';
+  data.planning.forEach(u=>{
+    const wrap = document.createElement('div'); wrap.className='card';
+    let html = `<h2>${u.unite}</h2>`;
+    html += '<table><thead><tr><th>Plage TEL</th><th>Agents TEL</th><th>Plage CHAT</th><th>Agents CHAT</th></tr></thead><tbody>';
+    u.tranches.forEach(t=>{ html += `<tr><td>${t.telephone}</td><td>${t.agents_tel.join(', ')}</td><td>${t.livechat}</td><td>${t.agents_chat.join(', ')}</td></tr>`; });
+    html += '</tbody></table>'; wrap.innerHTML = html; root.appendChild(wrap);
+  });
+} load();
+</script></body></html>

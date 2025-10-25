@@ -1,0 +1,36 @@
+<!doctype html><html lang="fr"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Collaborateur – CallPlanner PRO</title><link rel="stylesheet" href="/style.css"/></head>
+<body><header><div class="brand">CallPlanner PRO</div><nav>
+<button onclick="location.href='/'">Accueil</button>
+<button onclick="location.href='/planning.html'">Voir le planning</button>
+<button onclick="location.href='/manager.html'">Espace manager</button>
+</nav></header><div class="container">
+<div class="card"><h1>Demander un changement de plage</h1>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+<label>Agent <select id="agent"></select></label>
+<label>De <select id="from">
+<option>T1 (9h–11h)</option><option>T2 (10h30–12h30)</option><option>T3 (12h30–14h30)</option><option>T4 (14h–16h)</option><option>T5 (15h–17h)</option>
+</select></label>
+<label>Vers <select id="to">
+<option>T1 (9h–11h)</option><option>T2 (10h30–12h30)</option><option>T3 (12h30–14h30)</option><option>T4 (14h–16h)</option><option>T5 (15h–17h)</option>
+</select></label>
+<button onclick="send()">Envoyer la demande</button></div></div>
+<div class="card"><h2>Mes demandes</h2><div id="wishes"></div></div>
+</div>
+<script>
+async function fillAgents(){ const r = await fetch('/api/agents'); const {agents} = await r.json();
+  const sel = document.getElementById('agent'); sel.innerHTML='';
+  agents.forEach(a=>{ const o=document.createElement('option'); o.value=a.id; o.text=`${a.name} (U${a.unit}${a.live_chat?' · Live':''})`; sel.appendChild(o); });
+}
+async function loadWishes(){ const r = await fetch('/api/wishes'); const {wishes} = await r.json();
+  const el = document.getElementById('wishes');
+  el.innerHTML = '<table><thead><tr><th>Agent</th><th>De</th><th>Vers</th><th>Statut</th><th>Date</th></tr></thead><tbody>' +
+    wishes.map(w=>`<tr><td>${w.agentName}</td><td>${w.from}</td><td>${w.to}</td><td><span class="badge">${w.status}</span></td><td>${new Date(w.date_iso).toLocaleString()}</td></tr>`).join('') +
+    '</tbody></table>'; }
+async function send(){ const agentId=parseInt(document.getElementById('agent').value);
+  const fromSlot=document.getElementById('from').value; const toSlot=document.getElementById('to').value;
+  const r = await fetch('/api/wishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agentId,fromSlot,toSlot})});
+  const data = await r.json(); if(data.ok){ alert('Demande envoyée ✔'); loadWishes(); } else { alert('Erreur'); } }
+fillAgents(); loadWishes(); setInterval(loadWishes, 5000);
+</script></body></html>

@@ -1,0 +1,47 @@
+<!doctype html><html lang="fr"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Manager – CallPlanner PRO</title><link rel="stylesheet" href="/style.css"/></head>
+<body><header><div class="brand">CallPlanner PRO</div><nav>
+<button onclick="location.href='/'">Accueil</button>
+<button onclick="location.href='/planning.html'">Voir le planning</button>
+<button onclick="location.href='/agent.html'">Espace collaborateur</button>
+</nav></header><div class="container">
+<div class="grid">
+  <div class="card"><h2>Alertes</h2><div id="alerts"></div></div>
+  <div class="card"><h2>Statistiques globales</h2><div id="stats"></div></div>
+</div>
+<div class="card"><h2>Couverture par plage</h2><div id="coverage"></div></div>
+<div class="card"><h2>Demandes à traiter</h2><div id="pending"></div></div>
+<div class="card"><h2>Historique (traçabilité)</h2><div id="audits"></div></div>
+</div>
+<script>
+async function loadAlerts(){ const r=await fetch('/api/alerts'); const {alerts}=await r.json();
+  const el=document.getElementById('alerts'); if(!alerts.length){ el.innerHTML='<p class="small">Aucune alerte active.</p>'; return; }
+  el.innerHTML='<ul>'+alerts.map(a=>`<li>${a.message} <span class="small">(U${a.unit} · ${new Date(a.created_at).toLocaleTimeString()})</span></li>`).join('')+'</ul>'; }
+async function loadStats(){ const r=await fetch('/api/stats'); const {stats}=await r.json();
+  const el=document.getElementById('stats'); el.innerHTML=`<p>Total agents : <b>${stats.total_agents}</b></p>
+  <p>Alertes actives : <b>${stats.alerts_active}</b></p><p>Demandes en attente : <b>${stats.wishes_pending}</b></p>
+  <p>Couverture TEL : <b>${stats.tel_coverage_pct}%</b> · Couverture CHAT : <b>${stats.chat_coverage_pct}%</b></p>`; }
+async function loadCoverage(){ const rP=await fetch('/api/planning'); const {planning}=await rP.json();
+  const rN=await fetch('/api/needs'); const {needs}=await rN.json(); const wrap=document.getElementById('coverage'); wrap.innerHTML='';
+  planning.forEach((u,idx)=>{ const unitId=idx+1;
+    let html=`<div class="card"><h3>${u.unite}</h3><table><thead><tr><th>Plage</th><th>Requis TEL</th><th>Actuel TEL</th><th>Requis CHAT</th><th>Actuel CHAT</th></tr></thead><tbody>`;
+    u.tranches.forEach((t,i)=>{ const telCode=['T1','T2','T3','T4','T5'][i]; const need=needs[unitId][telCode];
+      html+=`<tr><td>${t.telephone} / ${t.livechat}</td><td>${need.tel_required}</td><td>${t.agents_tel.length}</td><td>${need.chat_required}</td><td>${t.agents_chat.length}</td></tr>`; });
+    html+='</tbody></table></div>'; const div=document.createElement('div'); div.innerHTML=html; wrap.appendChild(div); }); }
+async function loadPending(){ const r=await fetch('/api/wishes'); const {wishes}=await r.json();
+  const el=document.getElementById('pending'); const pend=wishes.filter(w=>w.status==='pending');
+  if(!pend.length){ el.innerHTML='<p class="small">Aucune demande en attente.</p>'; return; }
+  el.innerHTML=pend.map(w=>`<div class="card"><b>${w.agentName}</b> (U${w.unit}) — ${w.from} → ${w.to}<br/>
+  <button onclick="handle(${w.id},'approve')">Valider</button> <button onclick="handle(${w.id},'reject')">Refuser</button></div>`).join(''); }
+async function handle(id,action){ const manager=prompt('Votre nom (manager):','Manager');
+  const r=await fetch('/api/wishes/handle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,action,manager})});
+  const data=await r.json(); if(data.ok){ loadPending(); loadAlerts(); loadAudits(); } else { alert('Erreur'); } }
+async function loadAudits(){ const r=await fetch('/api/audits'); const {audits}=await r.json();
+  const el=document.getElementById('audits'); if(!audits.length){ el.innerHTML='<p class="small">Aucun historique pour le moment.</p>'; return; }
+  el.innerHTML='<table><thead><tr><th>Qui</th><th>Action</th><th>Détails</th><th>Date</th></tr></thead><tbody>'+
+    audits.map(a=>`<tr><td>${a.who}</td><td>${a.action}</td><td class="small">${JSON.stringify(a.details)}</td><td>${new Date(a.date_iso).toLocaleString()}</td></tr>`).join('')+
+    '</tbody></table>'; }
+function tick(){ loadAlerts(); loadStats(); loadPending(); loadAudits(); }
+loadCoverage(); tick(); setInterval(tick, 5000);
+</script></body></html>
